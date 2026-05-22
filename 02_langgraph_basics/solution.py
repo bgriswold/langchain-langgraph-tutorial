@@ -352,7 +352,7 @@ def answer_with_confidence(state: ResearchStateWithConfidence) -> ResearchStateW
 
 def refine(state: ResearchStateWithConfidence) -> ResearchStateWithConfidence:
     """Ask the LLM to give a more definitive answer when the first attempt hedged."""
-    print(f"  [node: refine] Answer was uncertain — requesting a more definitive response...")
+    print("  [node: refine] Answer was uncertain — requesting a more definitive response...")
     response = llm.invoke([
         HumanMessage(content=(
             f"Your previous answer was too vague. Give a more definitive, opinionated answer.\n\n"
