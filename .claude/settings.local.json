@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip3 install *)",
+      "Bash(python3 langchain_example.py)",
+      "Bash(python3 01_langchain_basics/solution.py)",
+      "Bash(python3 02_langgraph_basics/solution.py)",
+      "Bash(python3 03_langchain_rag/solution.py)",
+      "Bash(grep -v \"^$\")",
+      "Bash(python3 04_langgraph_agent/solution.py)"
+    ]
+  }
+}

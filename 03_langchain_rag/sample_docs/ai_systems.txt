@@ -1,0 +1,33 @@
+Introduction to AI Systems
+
+Artificial intelligence (AI) systems are software applications that perform tasks that typically require human intelligence. These tasks include understanding natural language, recognizing patterns, making decisions, and generating content.
+
+Large Language Models
+
+Large language models (LLMs) are a type of AI trained on vast quantities of text data. They learn to predict the next word in a sequence, and through this process develop broad knowledge about language, facts, and reasoning. Well-known LLMs include GPT-4, Claude, and Gemini. LLMs are the foundation of most modern conversational AI applications.
+
+Retrieval-Augmented Generation
+
+Retrieval-augmented generation (RAG) is a technique that enhances LLMs by connecting them to an external knowledge base. Instead of relying solely on what the model learned during training, a RAG system first retrieves relevant documents from a database, then passes those documents to the LLM as context. This allows the model to answer questions about information it was never trained on, such as private company data or recent events.
+
+The RAG pipeline has three main stages. First, during indexing, documents are split into chunks and converted into numerical vectors called embeddings. Second, during retrieval, the user's question is also converted to an embedding and the most similar document chunks are fetched. Third, during generation, the retrieved chunks are inserted into the prompt alongside the question, and the LLM generates an answer grounded in that content.
+
+Vector Databases
+
+Vector databases are specialized storage systems designed to hold and query embeddings. Unlike traditional databases that match exact values, vector databases find records that are semantically similar to a query. Popular vector databases include Pinecone, Weaviate, Chroma, and FAISS. FAISS (Facebook AI Similarity Search) is a free, open-source library commonly used in tutorials and prototypes.
+
+Embeddings
+
+Embeddings are dense numerical representations of text. Two pieces of text with similar meanings will have embeddings that are close together in vector space. Embedding models such as OpenAI's text-embedding-ada-002 or the open-source all-MiniLM-L6-v2 convert text into these vectors. The quality of an embedding model directly affects the quality of retrieval in a RAG system.
+
+Agents
+
+An AI agent is a system that uses an LLM to decide what actions to take in order to accomplish a goal. Agents can call external tools such as web search, calculators, or databases, observe the results, and decide on the next action. This loop continues until the agent determines it has enough information to produce a final answer. LangGraph is designed specifically to support agent architectures that involve branching, looping, and persistent state.
+
+Prompt Engineering
+
+Prompt engineering is the practice of designing inputs to LLMs in order to elicit better outputs. Techniques include zero-shot prompting (asking directly), few-shot prompting (providing examples), chain-of-thought prompting (asking the model to reason step by step), and system prompts (providing persistent instructions about the model's role and behavior). Prompt engineering is a critical skill for building reliable LLM-powered applications.
+
+Evaluation
+
+Evaluating LLM applications is difficult because outputs are often open-ended. Common approaches include human evaluation, reference-based metrics such as BLEU and ROUGE, and LLM-as-judge frameworks where a second model scores the output. LangSmith is a platform built by the LangChain team specifically for tracing, debugging, and evaluating LangChain and LangGraph applications.
