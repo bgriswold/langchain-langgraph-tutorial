@@ -94,3 +94,75 @@ def run(topic: str) -> None:
 
 if __name__ == "__main__":
     run("how retrieval-augmented generation (RAG) works")
+
+
+## ---------------------------------------------------------------------------
+## Exercise solutions
+## ---------------------------------------------------------------------------
+
+## Exercise 1 — Change the topic
+## Call run() with any topic of your choice.
+
+def exercise_1():
+    run("how transformers work in deep learning")
+
+
+## Exercise 2 — Add a fourth step
+## Define a tldr_chain and extend run() to call it after the answer step.
+
+tldr_chain = ChatPromptTemplate.from_messages([
+    ("system", "Summarize the following in one sentence."),
+    ("human", "{text}"),
+]) | llm | parser
+
+
+def run_with_tldr(topic: str) -> None:
+    """Extended version of run() that adds a TL;DR step after the answer."""
+    print(f"Topic: {topic}\n")
+
+    summary = summarize_chain.invoke({"topic": topic})
+    print(f"Summary:\n{summary}\n")
+
+    question = question_chain.invoke({"summary": summary})
+    print(f"Follow-up question:\n{question}\n")
+
+    answer = answer_chain.invoke({"question": question})
+    print(f"Answer:\n{answer}\n")
+
+    ## Step 4: produce a one-sentence TL;DR of the answer.
+    ## The input key is {text} to match the tldr_chain prompt template.
+    tldr = tldr_chain.invoke({"text": answer})
+    print(f"TL;DR:\n{tldr}\n")
+
+
+def exercise_2():
+    run_with_tldr("how retrieval-augmented generation (RAG) works")
+
+
+## Exercise 3 — Change the persona
+## Redefine question_chain with a different system persona and observe how
+## the follow-up question changes in tone and focus.
+
+skeptical_question_chain = ChatPromptTemplate.from_messages([
+    ("system", "You are a skeptical scientist. Ask one probing follow-up question that challenges an assumption. Ask only the question, no preamble."),
+    ("human", "Summary: {summary}"),
+]) | llm | parser
+
+
+def run_with_persona(topic: str) -> None:
+    """Version of run() that uses the skeptical scientist persona for questions."""
+    print(f"Topic: {topic}\n")
+
+    summary = summarize_chain.invoke({"topic": topic})
+    print(f"Summary:\n{summary}\n")
+
+    ## Use the skeptical persona chain instead of the default question_chain.
+    question = skeptical_question_chain.invoke({"summary": summary})
+    print(f"Follow-up question (skeptical scientist):\n{question}\n")
+
+    answer = answer_chain.invoke({"question": question})
+    print(f"Answer:\n{answer}\n")
+
+
+def exercise_3():
+    run_with_persona("how retrieval-augmented generation (RAG) works")
