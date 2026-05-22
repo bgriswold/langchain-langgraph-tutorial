@@ -38,7 +38,7 @@ api_key = load_api_key()
 from langchain_anthropic import ChatAnthropic
 from langchain_core.tools import tool
 from langchain_core.messages import HumanMessage
-from langgraph.graph import StateGraph
+from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
 from typing import Annotated
@@ -187,3 +187,133 @@ if __name__ == "__main__":
     run("What is today's date, and how many days until the end of 2025?")
     run("What is LangGraph, and how does it relate to RAG?")
     run("What is the square root of the area of a circle with radius 7? Use pi.")
+
+
+## ---------------------------------------------------------------------------
+## Exercise solutions
+## ---------------------------------------------------------------------------
+
+## Exercise 1 — Add a new tool
+## Define a word_count tool and register it alongside the existing ones.
+
+@tool
+def word_count(text: str) -> str:
+    """Count the number of words in a string and return the result."""
+    count = len(text.split())
+    return f"{count} words"
+
+
+def exercise_1():
+    extended_tools = [calculate, get_date, lookup_fact, word_count]
+    extended_llm = llm.bind_tools(extended_tools)
+
+    def extended_agent_node(state: AgentState) -> AgentState:
+        response = extended_llm.invoke(state["messages"])
+        return {"messages": [response]}
+
+    graph = StateGraph(AgentState)
+    graph.add_node("agent", extended_agent_node)
+    graph.add_node("tools", ToolNode(extended_tools))
+    graph.set_entry_point("agent")
+    graph.add_conditional_edges("agent", tools_condition)
+    graph.add_edge("tools", "agent")
+    app = graph.compile()
+
+    result = app.invoke({"messages": [HumanMessage(
+        content="How many words are in the phrase 'the quick brown fox jumps over the lazy dog'?"
+    )]})
+    print(f"A: {result['messages'][-1].content}\n")
+
+
+## Exercise 2 — Expand the knowledge base
+## Add new entries to KNOWLEDGE_BASE and ask a multi-lookup question.
+
+EXTENDED_KNOWLEDGE_BASE = {
+    **KNOWLEDGE_BASE,
+    "prompt engineering": "Prompt engineering is the practice of designing inputs to LLMs to elicit better, more reliable outputs.",
+    "fine-tuning": "Fine-tuning is the process of further training a pre-trained model on a smaller, domain-specific dataset to improve performance on a target task.",
+    "langsmith": "LangSmith is an observability platform for tracing, debugging, and evaluating LangChain and LangGraph applications.",
+}
+
+
+@tool
+def lookup_extended_fact(topic: str) -> str:
+    """Look up a fact about an AI/ML topic from the extended knowledge base.
+
+    Available topics: langchain, langgraph, rag, faiss, embeddings,
+    prompt engineering, fine-tuning, langsmith.
+    """
+    result = EXTENDED_KNOWLEDGE_BASE.get(topic.lower().strip())
+    if result:
+        return result
+    available = ", ".join(EXTENDED_KNOWLEDGE_BASE.keys())
+    return f"Topic '{topic}' not found. Available topics: {available}"
+
+
+def exercise_2():
+    extended_tools = [calculate, get_date, lookup_extended_fact]
+    extended_llm = llm.bind_tools(extended_tools)
+
+    def extended_agent_node(state: AgentState) -> AgentState:
+        response = extended_llm.invoke(state["messages"])
+        return {"messages": [response]}
+
+    graph = StateGraph(AgentState)
+    graph.add_node("agent", extended_agent_node)
+    graph.add_node("tools", ToolNode(extended_tools))
+    graph.set_entry_point("agent")
+    graph.add_conditional_edges("agent", tools_condition)
+    graph.add_edge("tools", "agent")
+    app = graph.compile()
+
+    result = app.invoke({"messages": [HumanMessage(
+        content="What is LangSmith, and how does prompt engineering relate to fine-tuning?"
+    )]})
+    print(f"A: {result['messages'][-1].content}\n")
+
+
+## Exercise 3 — Limit the number of tool calls
+## Add a tool_calls counter to state and exit with an error if it exceeds 5.
+
+MAX_TOOL_CALLS = 5
+
+
+class GuardedAgentState(TypedDict):
+    messages: Annotated[list, add_messages]
+    tool_calls: int  ## Incremented each time the tools node runs
+
+
+def guarded_agent_node(state: GuardedAgentState) -> GuardedAgentState:
+    response = llm_with_tools.invoke(state["messages"])
+    return {"messages": [response], "tool_calls": state["tool_calls"]}
+
+
+def guarded_tool_node_fn(state: GuardedAgentState) -> GuardedAgentState:
+    """Run tools and increment the counter."""
+    result = tool_node.invoke(state)
+    return {**result, "tool_calls": state["tool_calls"] + 1}
+
+
+def route_with_guard(state: GuardedAgentState) -> str:
+    """Route to tools, END normally, or END with a warning if over the limit."""
+    if state["tool_calls"] >= MAX_TOOL_CALLS:
+        ## Append an error message and exit rather than looping forever.
+        print(f"  [guard] Max tool calls ({MAX_TOOL_CALLS}) reached — stopping.")
+        return END
+    return tools_condition(state)
+
+
+def exercise_3():
+    graph = StateGraph(GuardedAgentState)
+    graph.add_node("agent", guarded_agent_node)
+    graph.add_node("tools", guarded_tool_node_fn)
+    graph.set_entry_point("agent")
+    graph.add_conditional_edges("agent", route_with_guard)
+    graph.add_edge("tools", "agent")
+    app = graph.compile()
+
+    result = app.invoke({
+        "messages": [HumanMessage(content="What is 2+2?")],
+        "tool_calls": 0,
+    })
+    print(f"A: {result['messages'][-1].content}\n")

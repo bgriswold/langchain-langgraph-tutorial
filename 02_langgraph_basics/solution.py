@@ -256,3 +256,147 @@ if __name__ == "__main__":
     print("Specific question — skips clarify on all rounds")
     print(separator)
     run("Does PostgreSQL support full-text search natively?")
+
+
+## ---------------------------------------------------------------------------
+## Exercise solutions
+## ---------------------------------------------------------------------------
+
+## Exercise 1 — Increase MAX_ROUNDS
+## Change MAX_ROUNDS to 3 and rebuild the graph to run an extra round.
+
+def exercise_1():
+    original = MAX_ROUNDS
+
+    ## Temporarily patch MAX_ROUNDS at module level so all nodes see the change.
+    import sys
+    this = sys.modules[__name__]
+    this.MAX_ROUNDS = 3
+
+    run("What is the best database?")
+
+    this.MAX_ROUNDS = original  ## Restore after the run.
+
+
+## Exercise 2 — Add a summarize node
+## Insert a new node between answer and followup that prints a one-sentence
+## summary of the answer before generating the follow-up question.
+
+def summarize_answer(state: ResearchState) -> ResearchState:
+    """Print a one-sentence summary of the answer produced this round."""
+    response = llm.invoke([
+        HumanMessage(content=f"Summarize this in one sentence:\n\n{state['answer']}")
+    ])
+    print(f"  [node: summarize] {response.content.strip()}")
+    return state  ## State is unchanged — this node only prints.
+
+
+def build_graph_with_summarize() -> StateGraph:
+    """Extended graph with a summarize node inserted after answer."""
+    graph = StateGraph(ResearchState)
+
+    graph.add_node("assess", assess_question)
+    graph.add_node("clarify", clarify)
+    graph.add_node("answer", answer)
+    graph.add_node("summarize", summarize_answer)  ## New node
+    graph.add_node("followup", generate_followup)
+
+    graph.set_entry_point("assess")
+    graph.add_conditional_edges("assess", route_after_assessment)
+    graph.add_edge("clarify", "answer")
+    graph.add_edge("answer", "summarize")           ## answer → summarize (was answer → followup)
+    graph.add_edge("summarize", "followup")         ## summarize → followup
+    graph.add_conditional_edges("followup", route_after_followup)
+
+    return graph.compile()
+
+
+def exercise_2():
+    app = build_graph_with_summarize()
+    app.invoke({
+        "question": "What is the best database?",
+        "needs_clarification": False,
+        "clarification": "",
+        "answer": "",
+        "round": 1,
+    })
+
+
+## Exercise 3 — Confidence routing
+## Add a confidence check after answer: if the answer seems uncertain,
+## route to a refine node that asks for a more definitive response.
+
+class ResearchStateWithConfidence(TypedDict):
+    question: str
+    needs_clarification: bool
+    clarification: str
+    answer: str
+    round: int
+    is_confident: bool  ## New field
+
+
+def answer_with_confidence(state: ResearchStateWithConfidence) -> ResearchStateWithConfidence:
+    """Generate answer and check whether it sounds confident or hedging."""
+    print(f"  [round {state['round']}][node: answer] Generating answer...")
+    context = f"Assumption: {state['clarification']}\n\n" if state.get("clarification") else ""
+    response = llm.invoke([
+        HumanMessage(content=f"{context}Question: {state['question']}\n\nAnswer concisely.")
+    ])
+    answer_text = response.content.strip()
+    print(f"\n  Answer: {answer_text}\n")
+
+    ## Flag the answer as uncertain if it contains common hedging phrases.
+    hedging = any(word in answer_text.lower() for word in ["unclear", "depends", "it varies", "hard to say"])
+    return {**state, "answer": answer_text, "is_confident": not hedging}
+
+
+def refine(state: ResearchStateWithConfidence) -> ResearchStateWithConfidence:
+    """Ask the LLM to give a more definitive answer when the first attempt hedged."""
+    print("  [node: refine] Answer was uncertain — requesting a more definitive response...")
+    response = llm.invoke([
+        HumanMessage(content=(
+            f"Your previous answer was too vague. Give a more definitive, opinionated answer.\n\n"
+            f"Question: {state['question']}\nPrevious answer: {state['answer']}"
+        ))
+    ])
+    refined = response.content.strip()
+    print(f"\n  Refined answer: {refined}\n")
+    return {**state, "answer": refined, "is_confident": True}
+
+
+def route_after_answer(state: ResearchStateWithConfidence) -> str:
+    """Route to refine if the answer was uncertain, otherwise continue to followup."""
+    destination = "followup" if state["is_confident"] else "refine"
+    print(f"  [edge: conditional] Answer confidence → routing to {destination}")
+    return destination
+
+
+def build_graph_with_confidence() -> StateGraph:
+    graph = StateGraph(ResearchStateWithConfidence)
+
+    graph.add_node("assess", assess_question)
+    graph.add_node("clarify", clarify)
+    graph.add_node("answer", answer_with_confidence)
+    graph.add_node("refine", refine)
+    graph.add_node("followup", generate_followup)
+
+    graph.set_entry_point("assess")
+    graph.add_conditional_edges("assess", route_after_assessment)
+    graph.add_edge("clarify", "answer")
+    graph.add_conditional_edges("answer", route_after_answer)  ## New conditional edge
+    graph.add_edge("refine", "followup")                       ## refine always continues to followup
+    graph.add_conditional_edges("followup", route_after_followup)
+
+    return graph.compile()
+
+
+def exercise_3():
+    app = build_graph_with_confidence()
+    app.invoke({
+        "question": "What is the best database?",
+        "needs_clarification": False,
+        "clarification": "",
+        "answer": "",
+        "round": 1,
+        "is_confident": True,
+    })
