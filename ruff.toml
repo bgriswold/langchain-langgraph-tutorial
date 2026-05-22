@@ -1,0 +1,4 @@
+# Tutorial scripts load .env before LangChain imports (intentional pedagogy).
+[lint.per-file-ignores]
+"**/solution.py" = ["E402"]
+"**/*.ipynb" = ["E402"]

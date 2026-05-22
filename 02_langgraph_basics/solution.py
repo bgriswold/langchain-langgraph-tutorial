@@ -190,7 +190,7 @@ def route_after_assessment(state: ResearchState) -> str:
 def route_after_followup(state: ResearchState) -> str:
     """Branch after followup: loop back to assess, or exit the graph."""
     if state["round"] > MAX_ROUNDS:
-        print(f"  [edge: conditional] Max rounds reached — ending.")
+        print("  [edge: conditional] Max rounds reached — ending.")
         return END  ## END is a LangGraph sentinel that terminates execution
     return "assess"
 
